@@ -2091,14 +2091,9 @@ def add_config (ana: od.Analysis,
 
                 iphc_base_path = (
                     "/store/user/alebihan/"
-                    "taupola_noskim_prod_63M/"
+                    "taupola_noskim_63M_lxplus_bis/"
                     "Run2_2018"
                 )
-                #iphc_base_path = (
-                #    "/store/user/alebihan/"
-                #    "taupola_noskim/"
-                #    "Run2_2018"
-                #)
 
                 dataset_path = f"{iphc_base_path}/{dataset_key.lstrip('/')}"
 
