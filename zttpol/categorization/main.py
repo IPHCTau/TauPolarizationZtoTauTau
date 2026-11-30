@@ -459,6 +459,34 @@ def cat_os_noniso1_iso2_lowmt(self: Categorizer, events: ak.Array, **kwargs) -> 
 def cat_ss_noniso1_iso2_lowmt(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
     return events, ~events.is_os & ~events.is_iso_1 & events.is_iso_2 & events.is_low_mt
 
+# --------- From CP analysis --------- #
+# SR
+@categorizer(uses={"is_os", "is_iso_1", "is_iso_2", "is_low_mt"})
+def cat_SR_os_iso1_iso2_lowmt(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    return events, events.is_os & events.is_iso_1 & events.is_iso_2 & events.is_low_mt 
+# AR
+@categorizer(uses={"is_os", "is_iso_1", "is_iso_2", "is_low_mt"})
+def cat_AR_os_iso1_noniso2_lowmt(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    return events, events.is_os & events.is_iso_1 & ~events.is_iso_2 & events.is_low_mt 
+# ==> QCD regions
+# DR_Num
+@categorizer(uses={"is_os", "is_iso_1", "is_iso_2", "is_low_mt"})
+def cat_QCD_DRnum_ss_noniso1_iso2_lowmt(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    return events, ~events.is_os & ~events.is_iso_1 & events.is_iso_2 & events.is_low_mt 
+# DR_Den
+@categorizer(uses={"is_os", "is_iso_1", "is_iso_2", "is_low_mt"})
+def cat_QCD_DRden_ss_noniso1_noniso2_lowmt(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    return events, ~events.is_os & ~events.is_iso_1 & ~events.is_iso_2 & events.is_low_mt
+# ==> WJ regions
+# DR_Num
+@categorizer(uses={"is_os", "is_iso_1", "is_iso_2", "is_high_mt"})
+def cat_WJ_DRnum_os_iso1_iso2_highmt(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    return events, events.is_os & events.is_iso_1 & events.is_iso_2 & events.is_high_mt 
+# DR_Den
+@categorizer(uses={"is_os", "is_iso_1", "is_iso_2", "is_high_mt"})
+def cat_WJ_DRden_os_iso1_noniso2_highmt(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    return events, events.is_os & events.is_iso_1 & ~events.is_iso_2 & events.is_high_mt
+
 
 ## --- emu --->>>
 #

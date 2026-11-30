@@ -37,11 +37,12 @@ def add_ABCD_categories(config: od.Config) -> None:
      just before the final leaf
      keep ids from 1500 with 1500 interval, up to 30000
     """
-    # DESY
-    add_category(config,name="DRnum",  id=10000,  selection="cat_os_noniso1_iso2_lowmt",      label="dr_num",   tags={"os","noniso", "iso2", "lowmt" })
-    add_category(config,name="DRden",  id=20000,  selection="cat_ss_noniso1_iso2_lowmt",      label="dr_den",   tags={"ss","noniso", "iso2", "lowmt" })
-    add_category(config,name="AR",     id=30000,  selection="cat_ss_iso1_iso2_lowmt",         label="ar",       tags={"ss","iso",    "iso2", "lowmt" })
-    add_category(config,name="SR",     id=40000,  selection="cat_os_iso1_iso2_lowmt",         label="sr",       tags={"os","iso",    "iso2", "lowmt" })
+    add_category(config,name="QCD_DRnum",  id=10000,  selection="cat_QCD_DRnum_ss_noniso1_iso2_lowmt",    label="qcd_dr_num",   tags={"ss", "noniso1", "iso2",    "lowmt",  "iso"})    # iso --> iso2
+    add_category(config,name="QCD_DRden",  id=20000,  selection="cat_QCD_DRden_ss_noniso1_noniso2_lowmt", label="qcd_dr_den",   tags={"ss", "noniso1", "noniso2", "lowmt",  "noniso"}) # noniso --> noniso2
+    add_category(config,name="WJ_DRnum",   id=30000,  selection="cat_WJ_DRnum_os_iso1_iso2_highmt",       label="wj_dr_num",    tags={"os", "iso1",    "iso2",    "highmt", "iso"})    # iso --> iso2
+    add_category(config,name="WJ_DRden",   id=40000,  selection="cat_WJ_DRden_os_iso1_noniso2_highmt",    label="wj_dr_den",    tags={"os", "iso1",    "noniso2", "highmt", "noniso"}) # noniso --> noniso2    
+    add_category(config,name="AR",         id=50000,  selection="cat_AR_os_iso1_noniso2_lowmt",           label="ar",           tags={"os", "iso1",    "noniso2", "lowmt",  "noniso"}) # noniso --> noniso2
+    add_category(config,name="SR",         id=60000,  selection="cat_SR_os_iso1_iso2_lowmt",              label="sr",           tags={"os", "iso1",    "iso2",    "lowmt",  "iso"})    # iso --> iso2
     
 
 @call_once_on_config()
@@ -131,7 +132,7 @@ def add_categories(config: od.Config) -> None:
     main_categories = {
         "channel": CategoryGroup(['mutau'], is_complete=True, has_overlap=False),
         "RorF"   : CategoryGroup(['real_2'], is_complete=False, has_overlap=False),
-        "abcd"   : CategoryGroup(['DRnum','DRden','AR','SR'], is_complete=True, has_overlap=False),
+        "abcd"   : CategoryGroup(['QCD_DRnum','QCD_DRden','WJ_DRnum','WJ_DRden','AR','SR'], is_complete=True, has_overlap=False),
         "cp"     : CategoryGroup(['pi_2','rho_2','a1dm2_2','a1dm10_2','a1dm11_2'], is_complete=True, has_overlap=False),
     }
 
