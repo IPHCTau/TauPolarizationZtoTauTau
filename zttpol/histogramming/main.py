@@ -90,11 +90,11 @@ def main_init(self: HistProducer) -> None:
 
             # zpt weight only for DY samples
             is_zpt_reweight = any(
-                shift_inst.has_tag("zpt_reweight")
+                shift_inst.has_tag("z_pt_weight")
                 for shift_inst in weights[weight_name] #self.config_inst.x.event_weights[weight_name]
             )
             if not self.dataset_inst.has_tag("is_dy"):
-                if weight_name in ["zpt_reweight"] or is_zpt_reweight:
+                if weight_name in ["z_pt_weight"] or is_zpt_reweight:
                     continue
 
             # top pt weight only for ttbar samples
@@ -102,7 +102,7 @@ def main_init(self: HistProducer) -> None:
                 shift_inst.has_tag("top_pt_weight")
                 for shift_inst in weights[weight_name] #self.config_inst.x.event_weights[weight_name]
             )
-            if not self.dataset_inst.has_tag("is_tt"):
+            if not self.dataset_inst.has_tag("ttbar"):
                 if weight_name in ["top_pt_weight"]:
                     continue
 

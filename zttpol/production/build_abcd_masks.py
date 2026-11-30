@@ -98,7 +98,7 @@ def build_abcd_masks(
     met = events.PuppiMET #events.MET if self.config_inst.campaign.x.run == 2 else events.PuppiMET
     met = ak.with_name(met, "PtEtaPhiMLorentzVector")
     is_low_mt = transverse_mass(z1, met) < 65.0
-    is_high_mt = ~is_low_mt & (transverse_mass(z1, met) < 200.0)
+    is_high_mt = ~is_low_mt #& (transverse_mass(z1, met) < 200.0)
     
     is_low_mt  = ak.fill_none(ak.any(is_low_mt, axis=1), False)
     is_high_mt = ak.fill_none(ak.any(is_high_mt, axis=1), False)
