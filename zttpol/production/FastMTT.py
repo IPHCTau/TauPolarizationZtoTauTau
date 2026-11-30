@@ -28,9 +28,17 @@ ChargedPionMass = 139.5/1000 #MeV -> GeV
 
 #Invariant mass calculation
 def InvariantMass(aP4):
-    energy_squared = aP4[..., 3]**2
-    momentum_squared = aP4[..., 0]**2 + aP4[..., 1]**2 + aP4[..., 2]**2
-    return np.sqrt(energy_squared - momentum_squared)
+    #energy_squared = aP4[..., 3]**2
+    #momentum_squared = aP4[..., 0]**2 + aP4[..., 1]**2 + aP4[..., 2]**2
+    #return np.sqrt(energy_squared - momentum_squared)
+    mass2 = (
+        aP4[..., 3]**2
+        - aP4[..., 0]**2
+        - aP4[..., 1]**2
+        - aP4[..., 2]**2
+    )
+    return np.sqrt(np.maximum(mass2, 0.0))
+
 
 class Likelihood:
     def __init__(self,
@@ -368,17 +376,26 @@ class FastMTT(Likelihood):
         metLenght = np.sqrt(measuredMETx**2 + measuredMETy**2)
         aMET = np.array([measuredMETx, measuredMETy, np.zeros(np.shape(measuredMETx)), metLenght]).T
 
-        aLepton1 = measuredTauLeptons[:, 0]
-        aLepton2 = measuredTauLeptons[:, 1]
+        aLepton1 = measuredTauLeptons[:, 0].copy()
+        aLepton2 = measuredTauLeptons[:, 1].copy()
+
+        aLepton1 = self.modify_lepton_mass(aLepton1)
+        aLepton2 = self.modify_lepton_mass(aLepton2)
 
         self.p4_Lepton1 = self.get_p4(aLepton1)
         self.p4_Lepton2 = self.get_p4(aLepton2)
 
-        self.Lepton1 = self.p4_Lepton1
-        self.Lepton2 = self.p4_Lepton2
+        #aLepton1 = measuredTauLeptons[:, 0]
+        #aLepton2 = measuredTauLeptons[:, 1]
 
-        aLepton1 = self.modify_lepton_mass(aLepton1)
-        aLepton2 = self.modify_lepton_mass(aLepton2)
+        #self.p4_Lepton1 = self.get_p4(aLepton1)
+        #self.p4_Lepton2 = self.get_p4(aLepton2)
+
+        #self.Lepton1 = self.p4_Lepton1
+        #self.Lepton2 = self.p4_Lepton2
+
+        #aLepton1 = self.modify_lepton_mass(aLepton1)
+        #aLepton2 = self.modify_lepton_mass(aLepton2)
 
         self.myLikelihood.mvisleg1 = aLepton1[:, 4]
         self.myLikelihood.mvisleg2 = aLepton2[:, 4]
@@ -425,13 +442,28 @@ class FastMTT(Likelihood):
     #lepton[5]: hadron decay mode
 
     def get_p4(self, lepton: np.ndarray):
-        p = lepton[:, 1] * np.cosh(lepton[:, 2])
-        px = lepton[:, 1] * np.cos(lepton[:, 3])
-        py = lepton[:, 1] * np.sin(lepton[:, 3])
-        pz = lepton[:, 1] * np.sinh(lepton[:, 2])
-        energy = np.sqrt(p**2 + lepton[:, 4])
-        return np.array([px, py, pz, energy]).T
-    
+        #p = lepton[:, 1] * np.cosh(lepton[:, 2])
+        #px = lepton[:, 1] * np.cos(lepton[:, 3])
+        #py = lepton[:, 1] * np.sin(lepton[:, 3])
+        #pz = lepton[:, 1] * np.sinh(lepton[:, 2])
+        ##energy = np.sqrt(p**2 + lepton[:, 4])
+        #energy = np.sqrt(p**2 + lepton[:, 4]**2)
+        #return np.array([px, py, pz, energy]).T
+        pt = lepton[:, 1]
+        eta = lepton[:, 2]
+        phi = lepton[:, 3]
+        mass = lepton[:, 4]
+
+        px = pt * np.cos(phi)
+        py = pt * np.sin(phi)
+        pz = pt * np.sinh(eta)
+        momentum2 = px**2 + py**2 + pz**2
+        energy = np.sqrt(np.maximum(momentum2 + mass**2, 0.0))
+        
+        return np.column_stack((px, py, pz, energy))
+
+
+        
     def modify_lepton_mass(self, aLepton1, electron_mass=ElectronMass, muon_mass=MuonMass, pion_mass=ChargedPionMass):
 
         # 1) Set electron inv mass to electron
@@ -465,22 +497,36 @@ class FastMTT(Likelihood):
     
     def scan(self):
         
-        nGridPoints = 100
+        nGridPoints = 250
         gridFactor = 1.0/nGridPoints
 
         X1 = np.arange(1, nGridPoints) * gridFactor
         X2 = np.arange(1, nGridPoints) * gridFactor
 
         # Cartesian product
-        self.pairs = np.column_stack((np.repeat(X1, len(X2)),
-                                 np.tile(X2, len(X1))))
+        self.pairs = np.column_stack(
+            (np.repeat(X1, len(X2)), np.tile(X2, len(X1)))
+        )
         
         self.lh = self.myLikelihood.value(self.pairs)
 
-        minimum = np.argmin(self.lh, axis=1)
+        
+        valid = np.isfinite(self.lh) & (self.lh < 0.0)
+        self.fit_valid = np.any(valid, axis=1)
+        safe_lh = np.where(valid, self.lh, np.inf)
+        minimum = np.argmin(safe_lh, axis=1)
+        
+        #minimum = np.argmin(self.lh, axis=1)
 
         self.BestX = self.pairs[minimum]
-        self.BestLikelihood = self.lh[np.arange(self.lh.shape[0]), minimum]
+        self.BestLikelihood = self.lh[
+            np.arange(self.lh.shape[0]),
+            minimum,
+        ].copy()
+        
+        self.BestX[~self.fit_valid] = np.nan
+        self.BestLikelihood[~self.fit_valid] = np.nan
+        #self.BestLikelihood = self.lh[np.arange(self.lh.shape[0]), minimum]
 
         ### USER INTERFACE AND ADDITIONAL COMPONENTS ###
 

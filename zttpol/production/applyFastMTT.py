@@ -166,7 +166,7 @@ def apply_fastMTT(
         fMTT = FastMTT(enable_gauss=False,
                        enable_BW=False,
                        enable_window=True,
-                       constrain_window=[70.0, 110.0],
+                       constrain_window=[60.0, 120.0],
                        massX=Z_mass,
                        widthX=Z_width['bw'])
         #You can choose to plot likelihood for one of the events. -1 means no plot.
