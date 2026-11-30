@@ -23,14 +23,16 @@ from columnflow.production.cms.scale import murmuf_weights
 from columnflow.production.cms.parton_shower import ps_weights
 
 from columnflow.util import maybe_import, safe_div
-from columnflow.columnar_util import set_ak_column
+from columnflow.columnar_util import set_ak_column, flat_np_view
 from columnflow.types import Any
 
 from zttpol.production.tau import tau_weights
+#from zttpol.production.muon import muon_weights
 
 ak = maybe_import("awkward")
 np = maybe_import("numpy")
 
+logger = law.logger.get_logger(__name__)
 
 # helper
 set_ak_column_f32 = functools.partial(set_ak_column, value_type=np.float32)
@@ -96,9 +98,17 @@ muon_IsoMu24_trigger_weights = muon_weights.derive(
     cls_dict={
         "get_muon_file": (lambda self, external_files: external_files.muon_sf),
         "get_muon_config": (lambda self: self.config_inst.x.muon_single_trigger_sf),
-        "weight_name": "muon_single_trigger_weight"
+        "weight_name": "mutau_single_trigger_weight"
     }
 )
+#muon_cross_trigger_muleg_weights = muon_weights.derive(
+#    "muon_cross_trigger_leg_1_weights",
+#    cls_dict={
+#        "get_muon_file": (lambda self, external_files: external_files.muleg_cross_trigger_sf),
+#        "get_muon_config": (lambda self: self.config_inst.x.muon_single_trigger_sf),
+#        "weight_name": "muon_cross_trigger_leg_1_weight"
+#    }
+#)
 
 # Use muon_IsoMu24_trigger_weights in the func below
 # to use the pt and trigger_id condition
@@ -129,6 +139,8 @@ def muon_single_trigger_weights(
         ak.where(events.Muon.pt >= 26.0, events.Muon.pt, 26.0),
     )
 
+    flat_muon_pt = ak.Array(flat_np_view(events.Muon.pt))
+    
     trigger_sf_events = self[muon_IsoMu24_trigger_weights](
         trigger_sf_events,
         **kwargs,
@@ -139,7 +151,7 @@ def muon_single_trigger_weights(
             events,
             route,
             ak.where(
-                events.single_triggered,
+                (flat_muon_pt >= 26.0) & events.single_triggered,
                 route.apply(trigger_sf_events),
                 1.0,
             ),
@@ -150,14 +162,210 @@ def muon_single_trigger_weights(
     return events
 
 
+
 @producer(
     uses={
-        muon_single_trigger_weights,
+        "Muon.{pt,eta,phi,mass}",
+        "Tau.{pt,eta,phi,mass,decayMode}",
+        "cross_triggered",
     },
     produces={
+        "mutau_cross_trigger_weight",
+        "mutau_cross_trigger_weight_{mu,tau}_{up,down}",
+        "mutau_cross_trigger_weight_tau_dm{0,1,10,11}_{up,down}",
+    },
+)
+def muon_cross_trigger_weights(
+    self: Producer,
+    events: ak.Array,
+    **kwargs,
+) -> ak.Array:
+    """
+    Calculate the single-muon trigger SF weight.
+    """
+    ak_mupt = ak.where(events.Muon.pt >= 200.0, 199.9, events.Muon.pt)
+    muon_pt = flat_np_view(ak_mupt)
+    muon_abseta = np.abs(flat_np_view(events.Muon.eta))
+
+    tau_pt = flat_np_view(ak.where(events.Tau.pt <= 39.598, 39.6, events.Tau.pt))
+    logger.warning("For trigger SF in 2018, tau leg eff is measured for tau pt starting from 39.598")
+    tau_dm = flat_np_view(events.Tau.decayMode)
+    tau_trigtype = 'mutau'
+    tau_wp = self.config_inst.x.tauIDWPs_config[self.config_inst.x.deep_tau_tagger]['vs_j'][self.config_inst.x.channel]
+    tau_corrtype = 'sf'
+    #from IPython import embed; embed()
+    cross_trig_mask = events.cross_triggered & ak.Array(muon_pt < 26.0)
+    
+    mu_leg_sf = self.xtrig_leg1_corrector(muon_pt, muon_abseta, 'nom')
+    mu_leg_sf = ak.where(cross_trig_mask, mu_leg_sf, 1.0)
+    tau_leg_sf = self.xtrig_leg2_corrector(tau_pt, tau_dm, tau_trigtype, tau_wp, tau_corrtype, 'nom')
+    tau_leg_sf = ak.where(cross_trig_mask, tau_leg_sf, 1.0)
+    
+    mutau_trig_sf = mu_leg_sf * tau_leg_sf
+    events = set_ak_column_f32(events, 'mutau_cross_trigger_weight', mutau_trig_sf)
+    
+    
+    for shift in ['up','down']:
+        mu_leg_sf_shifted = self.xtrig_leg1_corrector(muon_pt, muon_abseta, shift)
+        mu_leg_sf_shifted = ak.where(cross_trig_mask, mu_leg_sf_shifted, 1.0)
+        events = set_ak_column_f32(events,
+                                   f'mutau_cross_trigger_weight_mu_{shift}',
+                                   mu_leg_sf_shifted*tau_leg_sf)
+        tau_leg_sf_shifted = self.xtrig_leg2_corrector(tau_pt, tau_dm, tau_trigtype, tau_wp, tau_corrtype, shift)
+        tau_leg_sf_shifted = ak.where(cross_trig_mask, tau_leg_sf_shifted, 1.0)
+        events = set_ak_column_f32(events,
+                                   f'mutau_cross_trigger_weight_tau_{shift}',
+                                   mu_leg_sf*tau_leg_sf_shifted)
+        
+        for dm in [0,1,10,11]:
+            dm_mask = cross_trig_mask & ak.Array(tau_dm == dm)
+            events = set_ak_column_f32(events,
+                                       f'mutau_cross_trigger_weight_tau_dm{dm}_{shift}',
+                                       ak.where(dm_mask, mu_leg_sf*tau_leg_sf_shifted, 1.0))
+            
+    #from IPython import embed; embed()
+    
+    return events
+
+
+@muon_cross_trigger_weights.requires
+def muon_cross_trigger_weights_requires(self: Producer,
+                                        task: law.Task,
+                                        reqs: dict) -> None:
+    if "external_files" in reqs:
+        return
+    
+    from columnflow.tasks.external import BundleExternalFiles
+    reqs["external_files"] = BundleExternalFiles.req(task)
+
+    
+@muon_cross_trigger_weights.setup
+def muon_cross_trigger_weights_setup(
+        self: Producer,
+        task: law.Task,
+        reqs: dict,
+        inputs: dict,
+        reader_targets: law.util.InsertableDict,
+) -> None:
+    bundle = reqs["external_files"]
+    leg1_file = bundle.files.muleg_cross_trigger_sf
+    leg2_file = bundle.files.tau_sf
+    leg1_path = leg1_file.path
+    leg2_path = leg2_file.path
+    
+    import correctionlib
+
+    # retrieve leg-1 correctionset
+    
+    if leg1_path.endswith('root'):
+
+        from correctionlib import schemav2 as s
+        import uproot
+
+        def load_trigger_sf(path):
+            with uproot.open(path) as f:
+                data_hist = f["data_trg_eff"]
+                mc_hist = f["ZLL_trg_eff"]
+
+                data, pt_edges, eta_edges = data_hist.to_numpy(flow=False)
+                mc, mc_pt_edges, mc_eta_edges = mc_hist.to_numpy(flow=False)
+
+                if not (
+                        np.array_equal(pt_edges, mc_pt_edges)
+                        and np.array_equal(eta_edges, mc_eta_edges)
+                ):
+                    raise ValueError("Data and MC trigger histograms have different binning")
+
+                # Require stored bin errors for the efficiency histograms.
+                if not (data_hist.weighted and mc_hist.weighted):
+                    raise ValueError("Both trigger efficiency histograms need stored bin errors")
+
+                data_err = data_hist.errors(flow=False)
+                mc_err = mc_hist.errors(flow=False)
+
+            invalid = ~np.isfinite(mc) | (mc <= 0)
+            if np.any(invalid):
+                raise ValueError(
+                    f"Undefined trigger SF in {np.count_nonzero(invalid)} bins "
+                    "with nonpositive or nonfinite MC efficiency"
+                )
+
+            sf = data / mc
+            sf_err = np.hypot(data_err / mc, sf * mc_err / mc)
+            if not (np.all(np.isfinite(sf)) and np.all(np.isfinite(sf_err))):
+                raise ValueError("Trigger SF or uncertainty contains nonfinite values")
+
+            variations = {
+                "nom": sf,
+                "up": sf + sf_err,
+                "down": np.maximum(sf - sf_err, 0.0),
+            }
+
+            correction = s.Correction(
+                name="trigger_sf",
+                version=1,
+                inputs=[
+                    s.Variable(name="pt", type="real"),
+                    s.Variable(name="abseta", type="real"),
+                    s.Variable(name="variation", type="string"),
+                ],
+                output=s.Variable(name="weight", type="real"),
+                data=s.Category(
+                    nodetype="category",
+                    input="variation",
+                    content=[
+                        s.CategoryItem(
+                            key=variation,
+                            value=s.MultiBinning(
+                                nodetype="multibinning",
+                                inputs=["pt", "abseta"],
+                                edges=[pt_edges.tolist(), eta_edges.tolist()],
+                                content=values.ravel(order="C").tolist(),
+                                flow="error",
+                            ),
+                        )
+                        for variation, values in variations.items()
+                    ],
+                ),
+            )
+
+            schema = s.CorrectionSet(schema_version=2, corrections=[correction])
+            return correctionlib.CorrectionSet.from_string(
+                schema.model_dump_json(exclude_none=True)
+            )["trigger_sf"]
+
+
+        self.xtrig_leg1_corrector = load_trigger_sf(leg1_path)
+
+    else:
+        correctionlib.highlevel.Correction.__call__ = correctionlib.highlevel.Correction.evaluate
+        correction_set = correctionlib.CorrectionSet.from_string(
+            zpt_file.load(formatter="gzip").decode("utf-8"),
+        )
+        self.xtrig_leg1_corrector    = correction_set["DY_pTll_reweighting"]
+            
+    # retrieve leg-2 correctionset
+    correctionlib.highlevel.Correction.__call__ = correctionlib.highlevel.Correction.evaluate
+    correction_set = correctionlib.CorrectionSet.from_string(
+        leg2_file.load(formatter="gzip").decode("utf-8"),
+    )
+    self.xtrig_leg2_corrector    = correction_set["tau_trigger"]
+    
+    
+
+@producer(
+    uses={
+        "Muon.pt",
+        "single_triggered", "cross_triggered",
+        muon_single_trigger_weights,
+        muon_cross_trigger_weights,
+    },
+    produces={
+        muon_single_trigger_weights,
+        muon_cross_trigger_weights,
         "trigger_weight",
-        "trigger_weight_up",
-        "trigger_weight_down",
+        "trigger_weight_mu_{up,down}",
+        "trigger_weight_tau_dm{0,1,10,11}_{up,down}",
     },
 )
 def muon_trigger_weights(
@@ -167,19 +375,30 @@ def muon_trigger_weights(
 ) -> ak.Array:
 
     events = self[muon_single_trigger_weights](events, **kwargs)
+    events = self[muon_cross_trigger_weights](events, **kwargs)
 
-    for postfix in ["", "_up", "_down"]:
-        events = set_ak_column_f32(
-            events,
-            f"trigger_weight{postfix}",
-            events[f"muon_single_trigger_weight{postfix}"],
-        )
+    trigger_weight = events.mutau_single_trigger_weight * events.mutau_cross_trigger_weight
+    events = set_ak_column_f32(events,
+                               "trigger_weight",
+                               trigger_weight)
+    
+    for shift in ["up","down"]:
+        trigger_weight_mu_shift = events[f"mutau_cross_trigger_weight_mu_{shift}"] * events[f"mutau_single_trigger_weight_{shift}"]
+        events = set_ak_column_f32(events,
+                                   f"trigger_weight_mu_{shift}",
+                                   trigger_weight_mu_shift)
+        for dm in [0,1,10,11]:
+            trigger_weight_tau_shift = events["mutau_single_trigger_weight"] * events[f"mutau_cross_trigger_weight_tau_dm{dm}_{shift}"]
+            events = set_ak_column_f32(events,
+                                       f"trigger_weight_tau_dm{dm}_{shift}",
+                                       trigger_weight_tau_shift)
+            
 
     return events
 
+
+
 """
-
-
 @producer(
     uses={
         "Muon.{pt,eta,phi,mass}",
@@ -206,6 +425,8 @@ def muon_trigger_weights(self: Producer,
 
     return events
 """
+
+
 
 # ------------------------------------- #
 #              TauID Weight             #
@@ -525,3 +746,117 @@ def normalized_ps_weight_setup(self: Producer, task: law.Task, inputs: dict, **k
         weight_name: safe_div(selection_stats[f"sum_{weight_name}"], selection_stats["num_events"])
         for weight_name in self.ps_weight_names
     }
+
+
+# ------------------------------------------------ #
+# Z-Pt reweighting (from ROOT for 2018UL, using    #
+# JSON for Run 3                                   #
+# ------------------------------------------------ #
+
+@producer(
+    uses={
+        "GenZ.pt", "GenZ.mass",
+    },
+    produces={
+        "z_pt_weight", "z_pt_weight_up", "z_pt_weight_down",
+    },
+    mc_only=True,
+)
+def zpt_reweight(
+        self: Producer,
+        events: ak.Array,
+        **kwargs,
+) :
+    # if no gen particle found, all fields of GenZ will be zero
+    # Those events will have nominal zpt rewt = 1.0
+    # the same will be applied also for the evnts outside the range
+
+    is_outside_range = (
+        ((events.GenZ.pt == 0.0) & (events.GenZ.mass == 0.0))
+        | ((events.GenZ.pt >= 1000.0) | (events.GenZ.mass >= 1500.0))
+    )
+
+    # for safety
+    zm  = ak.where(events.GenZ.mass > 1500.0, 1499.99, events.GenZ.mass)
+    zpt = ak.where(events.GenZ.pt > 1000.0, 999.99, events.GenZ.pt)
+
+    sf_nom = ak.where(is_outside_range,
+                      1.0,
+                      self.zpt_corrector.evaluate(zm,zpt))
+
+    events = set_ak_column(events, "z_pt_weight", sf_nom, value_type=np.float32)
+
+    sf_up   = ak.where(is_outside_range, 1.0, 1.67 * sf_nom)
+    events = set_ak_column(events, "z_pt_weight_up", sf_up, value_type=np.float32)
+    sf_down = ak.where(is_outside_range, 1.0, 0.33 * sf_nom)
+    events = set_ak_column(events, "z_pt_weight_down", sf_down, value_type=np.float32)    
+    
+    return events
+
+
+@zpt_reweight.requires
+def zpt_reweight_requires(self: Producer,
+                          task: law.Task,
+                          reqs: dict) -> None:
+    if "external_files" in reqs:
+        return
+    
+    from columnflow.tasks.external import BundleExternalFiles
+    reqs["external_files"] = BundleExternalFiles.req(task)
+
+@zpt_reweight.setup
+def zpt_reweight_setup(
+        self: Producer,
+        task: law.Task,
+        reqs: dict,
+        inputs: dict,
+        reader_targets: law.util.InsertableDict,
+) -> None:
+    bundle = reqs["external_files"]
+    zpt_file = bundle.files.zpt_rewt_corr
+    path = zpt_file.path
+    
+    import correctionlib
+
+    if path.endswith('root'):
+        import uproot
+        from correctionlib import schemav2
+        
+        with uproot.open(path) as root_file:
+            values, pt_edges, mass_edges = root_file["zptmass_weight"].to_numpy(
+                flow=False,
+            )
+
+        correction = schemav2.Correction(
+            name="zptreweight",
+            version=1,
+            inputs=[
+                schemav2.Variable(name="mass", type="real"),
+                schemav2.Variable(name="pt", type="real"),
+            ],
+            output=schemav2.Variable(name="weight", type="real"),
+            data=schemav2.MultiBinning(
+                nodetype="multibinning",
+                inputs=["mass", "pt"],
+                edges=[mass_edges.tolist(), pt_edges.tolist()],
+                content=values.T.ravel().tolist(),
+                flow="clamp",
+            ),
+        )
+        schema = schemav2.CorrectionSet(schema_version=2, corrections=[correction])
+        correction_set = correctionlib.CorrectionSet.from_string(
+            schema.model_dump_json(exclude_none=True),
+        )
+        self.zpt_corrector    = correction_set["zptreweight"]
+
+    else:
+        correctionlib.highlevel.Correction.__call__ = correctionlib.highlevel.Correction.evaluate
+        correction_set = correctionlib.CorrectionSet.from_string(
+            zpt_file.load(formatter="gzip").decode("utf-8"),
+        )
+        self.zpt_corrector    = correction_set["DY_pTll_reweighting"]
+            
+    
+    #correction_set = correctionlib.CorrectionSet.from_string(
+    #    bundle.files.zpt_rewt_v2_sf.load(formatter="gzip").decode("utf-8"),
+    #)

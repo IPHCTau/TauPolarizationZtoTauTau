@@ -65,10 +65,9 @@ logger = law.logger.get_logger(__name__)
         muon_id_weights,
         muon_iso_weights,
         muon_trigger_weights,
-        #muon_xtrigger_weights,
         # -- tau -- #
         tau_id_weights,
-        #classify_events,
+        ##classify_events,
         reArrangeDecayProducts,
         ProduceRecoObservables,
         IF_GENMATCH(reArrangeGenDecayProducts),
@@ -80,10 +79,9 @@ logger = law.logger.get_logger(__name__)
         muon_id_weights,
         muon_iso_weights,
         muon_trigger_weights,
-        #muon_xtrigger_weights,
         # -- tau -- #
         tau_id_weights,
-        #classify_events,
+        ##classify_events,
         ProduceRecoObservables,
         IF_GENMATCH(ProduceGenObservables),
     },
@@ -111,8 +109,6 @@ def produce_mutau(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
         events = self[muon_iso_weights](events, **kwargs)
         events = self[muon_trigger_weights](events, **kwargs)
         events = self[tau_id_weights](events, **kwargs)
-        #    events = self[muon_xtrigger_weights](events, **kwargs)
-
         
     #events = self[ff_weight](events, **kwargs)        
     
