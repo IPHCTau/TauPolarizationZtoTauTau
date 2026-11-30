@@ -179,9 +179,9 @@ def add_triggers_2018(config: od.Config, postfix: str) -> None:
                 TriggerLeg(
                     pdg_id=13,
                     min_pt=25.0,
-                    min_pt_online=25.0,
-                    max_abseta=2.1,
-                    max_abseta_online=2.1,
+                    min_pt_online=24.0,
+                    max_abseta=2.4,
+                    max_abseta_online=2.4,
                     # filter names:
                     # hltL3crIsoL1sSingleMu22L1f0L2f10QL3f24QL3trkIsoFiltered0p07
                     trigger_bits=2**1,
@@ -197,8 +197,8 @@ def add_triggers_2018(config: od.Config, postfix: str) -> None:
                     pdg_id=13,
                     min_pt=28.0,
                     min_pt_online=27.0,
-                    max_abseta=2.1,
-                    max_abseta_online=2.1,
+                    max_abseta=2.4,
+                    max_abseta_online=2.4,
                     # filter names:
                     # hltL3crIsoL1sMu22Or25L1f0L2f10QL3f27QL3trkIsoFiltered0p07
                     trigger_bits=2**1,
@@ -252,7 +252,7 @@ def add_triggers_2018(config: od.Config, postfix: str) -> None:
         Trigger(
             name="HLT_IsoMu20_eta2p1_LooseChargedIsoPFTauHPS27_eta2p1_TightID_CrossL1",
             id=13152,
-            run_range=(317508,None),
+            #run_range=(317508,None),
             legs=[
                 TriggerLeg(
                     pdg_id=13,
@@ -277,7 +277,8 @@ def add_triggers_2018(config: od.Config, postfix: str) -> None:
                     trigger_bits=2**9 + 2**10,
                 ),
             ],
-            applies_to_dataset=(lambda dataset_inst: dataset_inst.is_mc or dataset_inst.x.era > "B"), # why "B"? should be for MC only, no?
+            #applies_to_dataset=(lambda dataset_inst: dataset_inst.is_mc or dataset_inst.x.era > "B"), # why "B"? should be for MC only, no?
+            applies_to_dataset=(lambda dataset_inst: dataset_inst.is_mc),
             tags={"cross_trigger", "cross_mu_tau", "channel_mu_tau"},
         ),
     ])

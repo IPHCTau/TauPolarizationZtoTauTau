@@ -342,6 +342,9 @@ def add_config (ana: od.Analysis,
         if re.match(r"^(ww|wz|zz)(_|$)", dataset.name):
             dataset.add_tag("no_lhe_weights")
             dataset.remove_tag("partial_lhe_weights")
+        # datasets with single boson processes
+        if dataset.name.startswith(("dy_", "wj_")):
+            dataset.add_tag("has_single_boson")
         # tags for DY
         if re.match(r"^dy_.*$", dataset.name):
             dataset.add_tag("is_dy")
@@ -379,7 +382,7 @@ def add_config (ana: od.Analysis,
     cfg.x.default_selector        = f"select_{channel}"
     logger.info(f"Selector : {cfg.x.default_selector}")    
     cfg.x.default_selector_steps  = []
-    cfg.x.default_reducer         = "cf_default"
+    cfg.x.default_reducer         = "main"
     cfg.x.default_producer        = f"produce_{channel}"
     logger.info(f"Producer : {cfg.x.default_producer}")
     cfg.x.default_hist_producer   = "main"
@@ -1201,6 +1204,15 @@ def add_config (ana: od.Analysis,
     logger.info(f"MuonIDSF JSON : {muonIDSF[0]}")
     add_external("muon_sf", muonIDSF)
 
+    muLeg_crossMuTauTrigger = {
+        '2018'  : (f"{corrdir}/CrossMuTauTrigger/Run2-2018-UL-NanoAODv9/ICFW/muon_SFs.root", ""),
+    }[f'{year}{postfix}']
+
+    logger.info(f"MuonLeg trigger SF for mutau cross-trigger : {muLeg_crossMuTauTrigger[0]}")
+    if year == 2018:
+        logger.warning("Measurements taken from : https://github.com/danielwinterbottom/LegacyCorrectionsWorkspace/tree/UL_sf_deepTauV2p5/inputs/2018UL/ICSF/tpzmm/mt_c_to_f : looks like it is for 2017 UL !!!")
+    add_external("muleg_cross_trigger_sf", muLeg_crossMuTauTrigger)
+    
     logger.warning("No Muon scale and smearing for Run 2, Not Available?")
     if run == 3:
         # muon energy (scale and resolution) corrections and helper tools
@@ -1275,8 +1287,15 @@ def add_config (ana: od.Analysis,
     logger.info(f"TauSF JSON : {tauSF[0]}")
     add_external("tau_sf", tauSF)
 
-    
+    # Zpt reweighting
+    Zpt_rewt_corr = {
+        '2018' : (f"{corrdir}/Zpt_corr/Run2-2018-UL-NanoAODv9/TauFW/zptmass_weights_UL2018.root", ""),
+    }[f'{year}{postfix}']
 
+    logger.info(f"Z-pt reweighting : {Zpt_rewt_corr[0]}")
+    add_external("zpt_rewt_corr", Zpt_rewt_corr)
+
+    
     """
     cfg.x.external_files = DotDict.wrap({
         "muon_sr_tools"     : (f"{tooldir}/MuonScaReKIT/scripts/MuonScaRe.py", ""),
@@ -1558,22 +1577,32 @@ def add_config (ana: od.Analysis,
     # dataset / process specific methods
     ################################################################################################
 
-    """
     # top pt reweighting
     # https://twiki.cern.ch/twiki/bin/view/CMS/TopPtReweighting?rev=31
-    from columnflow.production.cms.top_pt_weight import TopPtWeightConfig
-    cfg.x.top_pt_weight = TopPtWeightConfig(
+    #from columnflow.production.cms.top_pt_weight import TopPtWeightConfig
+    #from columnflow.production.cms.top_pt_weight import TopPtWeightFromDataConfig
+    #cfg.x.top_pt_weight = TopPtWeightFromDataConfig(
+    #    params={
+    #        "a": 0.0615,
+    #        "a_up": 0.0615 * 1.5,
+    #        "a_down": 0.0615 * 0.5,
+    #        "b": -0.0005,
+    #        "b_up": -0.0005 * 1.5,
+    #        "b_down": -0.0005 * 0.5,
+    #    },
+    #    pt_max=500.0,
+    #)
+    from columnflow.production.cms.top_pt_weight import TopPtWeightFromTheoryConfig
+    cfg.x.top_pt_weight = TopPtWeightFromTheoryConfig(
         params={
-            "a": 0.0615,
-            "a_up": 0.0615 * 1.5,
-            "a_down": 0.0615 * 0.5,
-            "b": -0.0005,
-            "b_up": -0.0005 * 1.5,
-            "b_down": -0.0005 * 0.5,
-        },
-        pt_max=500.0,
-    )
-
+            "a": 0.103,
+            "b": -0.0118,
+            "c": -0.000134,
+            "d": 0.973,
+            "e": 0.991,     # for 13.6 TeV
+            "f": 0.000075,  # for 13.6 TeV
+        })
+    """
     cfg.x.top_pt_reweighting_params = {
         "a": 0.0615,
         "a_up": 0.0615 * 1.5,
@@ -1584,26 +1613,26 @@ def add_config (ana: od.Analysis,
     }
     """
     # https://gitlab.cern.ch/dwinterb/HiggsDNA/-/blob/master/higgs_dna/systematics/ditau/event_weight_systematics.py#L124-125
-    cfg.x.top_pt_reweighting_params = {
-        "a": 0.103,
-        "a_up": 0.103 * 1.5,
-        "a_down": 0.103 * 0.5,
-        "b": -0.0018,
-        "b_up": -0.0018 * 1.5,
-        "b_down": -0.0018 * 0.5,
-        "c": -0.000134,
-        "c_up": -0.000134 * 1.5,
-        "c_down": -0.000134 * 0.5,
-        "d": 0.973,
-        "d_up": 0.973 * 1.5,
-        "d_down": 0.973 * 0.5,
-        "e": 0.991,
-        "e_up": 0.991 * 1.5,
-        "e_down": 0.991 * 0.5,
-        "f": 0.000075,
-        "f_up": 0.000075 * 1.5,
-        "f_down": 0.000075 * 0.5,   
-    }
+    #cfg.x.top_pt_reweighting_params = {
+    #    "a": 0.103,
+    #    "a_up": 0.103 * 1.5,
+    #    "a_down": 0.103 * 0.5,
+    #    "b": -0.0018,
+    #    "b_up": -0.0018 * 1.5,
+    #    "b_down": -0.0018 * 0.5,
+    #    "c": -0.000134,
+    #    "c_up": -0.000134 * 1.5,
+    #    "c_down": -0.000134 * 0.5,
+    #    "d": 0.973,
+    #    "d_up": 0.973 * 1.5,
+    #    "d_down": 0.973 * 0.5,
+    #    "e": 0.991,
+    #    "e_up": 0.991 * 1.5,
+    #    "e_down": 0.991 * 0.5,
+    #    "f": 0.000075,
+    #    "f_up": 0.000075 * 1.5,
+    #    "f_down": 0.000075 * 0.5,   
+    #}
 
 
     
@@ -1647,6 +1676,18 @@ def add_config (ana: od.Analysis,
         },
     )
 
+    cfg.add_shift(name="z_pt_up", id=11, type="shape")
+    cfg.add_shift(name="z_pt_down", id=12, type="shape")
+    add_shift_aliases(
+        cfg,
+        "z_pt",
+        {
+            "z_pt_weight": "z_pt_weight_{direction}",
+        },
+    )
+
+
+    
     for i, (jec_source, flag) in enumerate(all_jec_sources.items()):
         if not flag:
             continue
@@ -1867,7 +1908,7 @@ def add_config (ana: od.Analysis,
 
 
 
-    # --- >>> tau weight <<< --- #
+    # --- >>> trigger weight <<< --- #
     if channel not in {'emu'}:
         cfg.x.trigger_legs = {
             'ee'    : ['e'],
@@ -1901,13 +1942,13 @@ def add_config (ana: od.Analysis,
         "normalization_weight"           : [],
         "normalized_pu_weight"           : get_shifts("minbias_xs"),
         #"trigger_weight"                 : get_shifts(*(f"trigger_{leg}" for leg in cfg.x.trigger_legs)),
-        #"ff_weight"                             : [],
-        ##"ff_cls_corr_weight"                    : [],
-        ###"ff_ext_corr_weight"                    : [],
-        ##"tauspinner_weight"                     : get_shifts("tauspinner"),
-        ##"pdf_weight"                            : [],
-        #"zpt_reweight"                          : get_shifts("zpt"),
-        #"top_pt_weight"                         : [],
+        #"ff_weight"                     : [],
+        ##"ff_cls_corr_weight"           : [],
+        ###"ff_ext_corr_weight"          : [],
+        ##"tauspinner_weight"            : get_shifts("tauspinner"),
+        ##"pdf_weight"                   : [],
+        "top_pt_weight"                  : get_shifts("top_pt"),
+        #"z_pt_weight"                    : get_shifts("z_pt"),
     })
     if channel in {'mumu','emu','mutau'}:
         # Muon related corrections
@@ -1925,8 +1966,14 @@ def add_config (ana: od.Analysis,
     logger.warning("for emu channel, trigger weights aren't applied yet")
     if channel not in {'emu'}:
         cfg.x.event_weights["trigger_weight"] = get_shifts(*(f"trigger_{leg}" for leg in cfg.x.trigger_legs))
-        
-        
+
+    #for dataset in cfg.datasets:
+    #    if dataset.has_tag("ttbar"):
+    #        cfg.x.event_weights["top_pt_weight"] = get_shifts("top_pt")
+    #    if dataset.has_tag("is_dy"):
+    #        cfg.x.event_weights["z_pt_weight"] = get_shifts("z_pt")
+
+            
     """
     cfg.x.event_mumu_weights = DotDict({
         "normalization_weight"                  : [],
@@ -2210,6 +2257,7 @@ def add_config (ana: od.Analysis,
             "Electron.*",    
             # keep all columns added during selection and reduction, but skip cutflow features
             ColumnCollection.ALL_FROM_SELECTOR,
+            ColumnCollection.ALL_FROM_REDUCER,
             skip_column("cutflow.*"),
         },
         "cf.MergeSelectionMasks": {
@@ -2274,3 +2322,23 @@ def add_config (ana: od.Analysis,
         "ee"     : False,
         "mumu"   : False,
     })
+
+
+    cfg.x.QCD_REGION_NAMES = {
+        "mutau": {
+            "os_iso":    "SR",
+            "os_noniso": "AR",
+            "ss_iso":    "QCD_DRnum",
+            "ss_noniso": "QCD_DRden",
+        },
+        "etau": {
+            "os_iso":    "SR",
+            "os_noniso": "AR",
+            "ss_iso":    "QCD_DRnum",
+            "ss_noniso": "QCD_DRden",
+        },
+        "tautau": {},
+        "emu": {},
+        "ee": {},
+        "mumu": {},
+    }[channel]

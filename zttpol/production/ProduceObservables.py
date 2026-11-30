@@ -66,18 +66,24 @@ def ProduceObservables(
             if reg_algo == 'fastMTT':
                 logger.info('Run FastMTT')
                 p4zcand_1_fmtt, p4zcand_2_fmtt = self[apply_fastMTT](events[mask], run_fmtt=True)
+                zcandP4['p4z1vis'] = zcandP4['p4z1']
+                zcandP4['p4z2vis'] = zcandP4['p4z2']
                 zcandP4['p4z1'] = p4zcand_1_fmtt
                 zcandP4['p4z2'] = p4zcand_2_fmtt 
 
             elif reg_algo == 'fastMTT-kinfit':
                 logger.info('Run FastMTT Kinfit')
                 p4zcand_1_fmtt, p4zcand_2_fmtt = self[apply_fastMTT](events[mask], run_fmtt_kinfit=True)
+                zcandP4['p4z1vis'] = zcandP4['p4z1']
+                zcandP4['p4z2vis'] = zcandP4['p4z2']
                 zcandP4['p4z1'] = p4zcand_1_fmtt
                 zcandP4['p4z2'] = p4zcand_2_fmtt
 
             elif reg_algo == 'classic_svfit':
                 logger.info('Run Classic SVfit')
                 p4zcand_1_fmtt, p4zcand_2_fmtt = self[apply_fastMTT](events[mask], run_classic_svfit=True)
+                zcandP4['p4z1vis'] = zcandP4['p4z1']
+                zcandP4['p4z2vis'] = zcandP4['p4z2']
                 zcandP4['p4z1'] = p4zcand_1_fmtt
                 zcandP4['p4z2'] = p4zcand_2_fmtt
                 
@@ -165,27 +171,18 @@ def ProduceObservables(
 
         # mu-pi
         logger.info('mu-pi')
-        #observables = extract_observables(observables, p4zcandinfo, mask_mu_pi, 'mu', 'pi', get_observables_mutau, keylist=['p4z2'],
-        #                                  reg_algo='fastMTT')
         observables = extract_observables(observables, p4zcandinfo, mask_mu_pi, 'mu', 'pi', get_observables_mutau, keylist=['p4z2'],
-                                          reg_algo='classic_svfit')
+                                          reg_algo='fastMTT') # fastMTT / classic_svfit
 
-        #from IPython import embed; embed()
-        
         # mu-rho
         logger.info('mu-rho')
         observables = extract_observables(observables, p4zcandinfo, mask_mu_rho, 'mu', 'rho', get_observables_mutau, keylist=['p4z2'])
 
-        #from IPython import embed; embed()
-        
         # mu-a1
         logger.info('mu-a1')
         observables = extract_observables(observables, p4zcandinfo, mask_mu_a1, 'mu', 'a1', get_observables_mutau, keylist=['p4z2'],
-                                          reg_algo='fastMTT-kinfit')
-        #observables = extract_observables(observables, p4zcandinfo, mask_mu_a1, 'mu', 'a1', get_observables_mutau, keylist=['p4z2'],
-        #                                  reg_algo='classic_svfit')
+                                          reg_algo='classic_svfit')
 
-        #from IPython import embed; embed()
         
     # -------------------------------------------------------------------- #
     #                              tau-tau                                 #
