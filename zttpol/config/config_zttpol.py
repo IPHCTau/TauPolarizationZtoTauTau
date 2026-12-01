@@ -104,8 +104,28 @@ def add_config (ana: od.Analysis,
 
     # combination of processes
     cfg.add_process(
-        name="multiboson",
+        name="diboson",
         id=dummy_proc_id + 1,
+        label="VV",
+        processes=[procs.n.ww_dl, procs.n.ww_sl,
+                   procs.n.wz_wlnu_zll, procs.n.wz_wqq_zll, procs.n.wz_wlnu_zqq,
+                   procs.n.zz_zqq_zll, procs.n.zz_zll_znunu, procs.n.zz_zll_zll,],
+    )
+    cfg.add_process(
+        name="triboson",
+        id=dummy_proc_id + 2,
+        label="VVV",
+        processes=[procs.n.www, procs.n.wwz, procs.n.wzz, procs.n.zzz],
+    )
+    cfg.add_process(
+        name="ewk_w",
+        id=dummy_proc_id + 3,
+        label="EWK_W",
+        processes=[procs.n.ewk_wp_lnu_m50toinf, procs.n.ewk_wm_lnu_m50toinf],
+    )
+    cfg.add_process(
+        name="multiboson",
+        id=dummy_proc_id + 11,
         label="VV(V)",
         processes=[procs.n.ww_dl, procs.n.ww_sl,
                    procs.n.wz_wlnu_zll, procs.n.wz_wqq_zll, procs.n.wz_wlnu_zqq,
@@ -115,14 +135,14 @@ def add_config (ana: od.Analysis,
     )
     cfg.add_process(
         name="top",
-        id=dummy_proc_id + 11, 
+        id=dummy_proc_id + 21, 
         label="top",
         processes=[procs.n.tt,
                    procs.n.st],
     )
     cfg.add_process(
         name="higgs",
-        id=dummy_proc_id + 21, 
+        id=dummy_proc_id + 31, 
         label="higgs",
         processes=[procs.n.h_ggf_htt,
                    procs.n.zh_htt,
@@ -342,6 +362,9 @@ def add_config (ana: od.Analysis,
         if re.match(r"^(ww|wz|zz)(_|$)", dataset.name):
             dataset.add_tag("no_lhe_weights")
             dataset.remove_tag("partial_lhe_weights")
+        # datasets with single boson processes
+        if dataset.name.startswith(("dy_", "wj_")):
+            dataset.add_tag("has_single_boson")
         # tags for DY
         if re.match(r"^dy_.*$", dataset.name):
             dataset.add_tag("is_dy")
@@ -379,7 +402,7 @@ def add_config (ana: od.Analysis,
     cfg.x.default_selector        = f"select_{channel}"
     logger.info(f"Selector : {cfg.x.default_selector}")    
     cfg.x.default_selector_steps  = []
-    cfg.x.default_reducer         = "cf_default"
+    cfg.x.default_reducer         = "main"
     cfg.x.default_producer        = f"produce_{channel}"
     logger.info(f"Producer : {cfg.x.default_producer}")
     cfg.x.default_hist_producer   = "main"
@@ -1201,6 +1224,15 @@ def add_config (ana: od.Analysis,
     logger.info(f"MuonIDSF JSON : {muonIDSF[0]}")
     add_external("muon_sf", muonIDSF)
 
+    muLeg_crossMuTauTrigger = {
+        '2018'  : (f"{corrdir}/CrossMuTauTrigger/Run2-2018-UL-NanoAODv9/ICFW/muon_SFs.root", ""),
+    }[f'{year}{postfix}']
+
+    logger.info(f"MuonLeg trigger SF for mutau cross-trigger : {muLeg_crossMuTauTrigger[0]}")
+    if year == 2018:
+        logger.warning("Measurements taken from : https://github.com/danielwinterbottom/LegacyCorrectionsWorkspace/tree/UL_sf_deepTauV2p5/inputs/2018UL/ICSF/tpzmm/mt_c_to_f : looks like it is for 2017 UL !!!")
+    add_external("muleg_cross_trigger_sf", muLeg_crossMuTauTrigger)
+    
     logger.warning("No Muon scale and smearing for Run 2, Not Available?")
     if run == 3:
         # muon energy (scale and resolution) corrections and helper tools
@@ -1262,6 +1294,19 @@ def add_config (ana: od.Analysis,
         logger.info(f"EleHLT JSON : {eletrigsf[0]}")
         add_external("electron_trig_sf", eletrigsf)
 
+    # emu TRG SF
+    emuTRG = {
+        '2018'         : (f"{corrdir}/EMU/Run2-2018-UL-emu_xtrig_eff.json.gz", "v1"),
+        '2022PreEE'    : (f"{corrdir}/EMU/Run2-2018-UL-emu_xtrig_eff.json.gz", "v1"),
+        '2022PostEE'   : (f"{corrdir}/EMU/Run2-2018-UL-emu_xtrig_eff.json.gz", "v1"),
+        '2023PreBPix'  : (f"{corrdir}/EMU/Run2-2018-UL-emu_xtrig_eff.json.gz", "v1"),
+        '2023PostBPix' : (f"{corrdir}/EMU/Run2-2018-UL-emu_xtrig_eff.json.gz", "v1"),
+        '2024'         : (f"{corrdir}/EMU/Run2-2018-UL-emu_xtrig_eff.json.gz", "v1")
+    }[f'{year}{postfix}']
+
+    logger.info(f"Emu TRG JSON : {emuTRG[0]}")
+    add_external("emu_xtrig_eff", emuTRG)
+
     # tauID SF + TES + TriggerSF
     tauSF = {
         '2018'         : (f"{corrdir}/TAU/Run2-2018-UL-NanoAODv15/latest/tau.json.gz", "v1"),
@@ -1275,8 +1320,15 @@ def add_config (ana: od.Analysis,
     logger.info(f"TauSF JSON : {tauSF[0]}")
     add_external("tau_sf", tauSF)
 
-    
+    # Zpt reweighting
+    Zpt_rewt_corr = {
+        '2018' : (f"{corrdir}/Zpt_corr/Run2-2018-UL-NanoAODv9/TauFW/zptmass_weights_UL2018.root", ""),
+    }[f'{year}{postfix}']
 
+    logger.info(f"Z-pt reweighting : {Zpt_rewt_corr[0]}")
+    add_external("zpt_rewt_corr", Zpt_rewt_corr)
+
+    
     """
     cfg.x.external_files = DotDict.wrap({
         "muon_sr_tools"     : (f"{tooldir}/MuonScaReKIT/scripts/MuonScaRe.py", ""),
@@ -1553,27 +1605,44 @@ def add_config (ana: od.Analysis,
     )
     """
 
+    cfg.x.emu_xtrig_sf = {
+    "correctors": {
+        leg: {"data": f"{leg}_data_eff", "mc": f"{leg}_mc_eff"}
+        for leg in ["mu8", "mu23", "el12", "el23"]
+    },
+}
+
     
     ################################################################################################
     # dataset / process specific methods
     ################################################################################################
 
-    """
     # top pt reweighting
     # https://twiki.cern.ch/twiki/bin/view/CMS/TopPtReweighting?rev=31
-    from columnflow.production.cms.top_pt_weight import TopPtWeightConfig
-    cfg.x.top_pt_weight = TopPtWeightConfig(
+    #from columnflow.production.cms.top_pt_weight import TopPtWeightConfig
+    #from columnflow.production.cms.top_pt_weight import TopPtWeightFromDataConfig
+    #cfg.x.top_pt_weight = TopPtWeightFromDataConfig(
+    #    params={
+    #        "a": 0.0615,
+    #        "a_up": 0.0615 * 1.5,
+    #        "a_down": 0.0615 * 0.5,
+    #        "b": -0.0005,
+    #        "b_up": -0.0005 * 1.5,
+    #        "b_down": -0.0005 * 0.5,
+    #    },
+    #    pt_max=500.0,
+    #)
+    from columnflow.production.cms.top_pt_weight import TopPtWeightFromTheoryConfig
+    cfg.x.top_pt_weight = TopPtWeightFromTheoryConfig(
         params={
-            "a": 0.0615,
-            "a_up": 0.0615 * 1.5,
-            "a_down": 0.0615 * 0.5,
-            "b": -0.0005,
-            "b_up": -0.0005 * 1.5,
-            "b_down": -0.0005 * 0.5,
-        },
-        pt_max=500.0,
-    )
-
+            "a": 0.103,
+            "b": -0.0118,
+            "c": -0.000134,
+            "d": 0.973,
+            "e": 0.991,     # for 13.6 TeV
+            "f": 0.000075,  # for 13.6 TeV
+        })
+    """
     cfg.x.top_pt_reweighting_params = {
         "a": 0.0615,
         "a_up": 0.0615 * 1.5,
@@ -1584,26 +1653,26 @@ def add_config (ana: od.Analysis,
     }
     """
     # https://gitlab.cern.ch/dwinterb/HiggsDNA/-/blob/master/higgs_dna/systematics/ditau/event_weight_systematics.py#L124-125
-    cfg.x.top_pt_reweighting_params = {
-        "a": 0.103,
-        "a_up": 0.103 * 1.5,
-        "a_down": 0.103 * 0.5,
-        "b": -0.0018,
-        "b_up": -0.0018 * 1.5,
-        "b_down": -0.0018 * 0.5,
-        "c": -0.000134,
-        "c_up": -0.000134 * 1.5,
-        "c_down": -0.000134 * 0.5,
-        "d": 0.973,
-        "d_up": 0.973 * 1.5,
-        "d_down": 0.973 * 0.5,
-        "e": 0.991,
-        "e_up": 0.991 * 1.5,
-        "e_down": 0.991 * 0.5,
-        "f": 0.000075,
-        "f_up": 0.000075 * 1.5,
-        "f_down": 0.000075 * 0.5,   
-    }
+    #cfg.x.top_pt_reweighting_params = {
+    #    "a": 0.103,
+    #    "a_up": 0.103 * 1.5,
+    #    "a_down": 0.103 * 0.5,
+    #    "b": -0.0018,
+    #    "b_up": -0.0018 * 1.5,
+    #    "b_down": -0.0018 * 0.5,
+    #    "c": -0.000134,
+    #    "c_up": -0.000134 * 1.5,
+    #    "c_down": -0.000134 * 0.5,
+    #    "d": 0.973,
+    #    "d_up": 0.973 * 1.5,
+    #    "d_down": 0.973 * 0.5,
+    #    "e": 0.991,
+    #    "e_up": 0.991 * 1.5,
+    #    "e_down": 0.991 * 0.5,
+    #    "f": 0.000075,
+    #    "f_up": 0.000075 * 1.5,
+    #    "f_down": 0.000075 * 0.5,   
+    #}
 
 
     
@@ -1647,6 +1716,18 @@ def add_config (ana: od.Analysis,
         },
     )
 
+    cfg.add_shift(name="z_pt_up", id=11, type="shape")
+    cfg.add_shift(name="z_pt_down", id=12, type="shape")
+    add_shift_aliases(
+        cfg,
+        "z_pt",
+        {
+            "z_pt_weight": "z_pt_weight_{direction}",
+        },
+    )
+
+
+    
     for i, (jec_source, flag) in enumerate(all_jec_sources.items()):
         if not flag:
             continue
@@ -1867,20 +1948,19 @@ def add_config (ana: od.Analysis,
 
 
 
-    # --- >>> tau weight <<< --- #
-    if channel not in {'emu'}:
-        cfg.x.trigger_legs = {
-            'ee'    : ['e'],
-            'etau'  : ['e','tau_dm0','tau_dm1','tau_dm10','tau_dm11'],
-            #'emu'   : ['emu'],
-            'mumu'  : ['mu'],
-            'mutau' : ['mu','tau_dm0','tau_dm1','tau_dm10','tau_dm11'],
-            'tautau': ['tau_dm0','tau_dm1','tau_dm10','tau_dm11','jet'] if run == 3 else ['tau_dm0','tau_dm1','tau_dm10','tau_dm11'],
-        }[channel]
-        for i, leg in enumerate(cfg.x.trigger_legs):
-            cfg.add_shift(name=f"trigger_{leg}_up", id=201 + 2 * i, type="shape")
-            cfg.add_shift(name=f"trigger_{leg}_down", id=202 + 2 * i, type="shape")
-            add_shift_aliases(cfg, f"trigger_{leg}", {"trigger_weight": f"trigger_weight_{leg}_{{direction}}"})
+    # --- >>> trigger weight <<< --- #
+    cfg.x.trigger_legs = {
+        'ee'    : ['e'],
+        'etau'  : ['e','tau_dm0','tau_dm1','tau_dm10','tau_dm11'],
+        'emu'   : ['emu'],
+        'mumu'  : ['mu'],
+        'mutau' : ['mu','tau_dm0','tau_dm1','tau_dm10','tau_dm11'],
+        'tautau': ['tau_dm0','tau_dm1','tau_dm10','tau_dm11','jet'] if run == 3 else ['tau_dm0','tau_dm1','tau_dm10','tau_dm11'],
+    }[channel]
+    for i, leg in enumerate(cfg.x.trigger_legs):
+        cfg.add_shift(name=f"trigger_{leg}_up", id=201 + 2 * i, type="shape")
+        cfg.add_shift(name=f"trigger_{leg}_down", id=202 + 2 * i, type="shape")
+        add_shift_aliases(cfg, f"trigger_{leg}", {"trigger_weight": f"trigger_weight_{leg}_{{direction}}"})
 
     
 
@@ -1900,14 +1980,13 @@ def add_config (ana: od.Analysis,
     cfg.x.event_weights = DotDict({
         "normalization_weight"           : [],
         "normalized_pu_weight"           : get_shifts("minbias_xs"),
-        #"trigger_weight"                 : get_shifts(*(f"trigger_{leg}" for leg in cfg.x.trigger_legs)),
-        #"ff_weight"                             : [],
-        ##"ff_cls_corr_weight"                    : [],
-        ###"ff_ext_corr_weight"                    : [],
-        ##"tauspinner_weight"                     : get_shifts("tauspinner"),
-        ##"pdf_weight"                            : [],
-        #"zpt_reweight"                          : get_shifts("zpt"),
-        #"top_pt_weight"                         : [],
+        "trigger_weight"                 : get_shifts(*(f"trigger_{leg}" for leg in cfg.x.trigger_legs)),
+        #"ff_weight"                     : [],
+        ##"ff_cls_corr_weight"           : [],
+        ###"ff_ext_corr_weight"          : [],
+        ##"pdf_weight"                   : [],
+        "top_pt_weight"                  : get_shifts("top_pt"), # to be applied for ttbar tagged datasets only : see histogramming/main.py
+        #"z_pt_weight"                    : get_shifts("z_pt"),
     })
     if channel in {'mumu','emu','mutau'}:
         # Muon related corrections
@@ -1920,93 +1999,7 @@ def add_config (ana: od.Analysis,
         
     if channel in {'etau','mutau','tautau'}:
         cfg.x.event_weights["tau_id_weight"] = get_shifts(*(f"tau_{unc}" for unc in cfg.x.tau_unc_names))
-        #cfg.x.event_weights["tau_trigger_weight"] = get_shifts("tau_trig")
 
-    logger.warning("for emu channel, trigger weights aren't applied yet")
-    if channel not in {'emu'}:
-        cfg.x.event_weights["trigger_weight"] = get_shifts(*(f"trigger_{leg}" for leg in cfg.x.trigger_legs))
-        
-        
-    """
-    cfg.x.event_mumu_weights = DotDict({
-        "normalization_weight"                  : [],
-        "normalized_pu_weight"                  : get_shifts("minbias_xs"),
-        "muon_id_weight"                        : get_shifts("mu_id"),
-        "muon_iso_weight"                       : get_shifts("mu_iso"),
-        #"ff_weight"                             : [],
-        ##"ff_cls_corr_weight"                    : [],
-        ###"ff_ext_corr_weight"                    : [],
-        ##"tauspinner_weight"                     : get_shifts("tauspinner"),
-        ##"pdf_weight"                            : [],
-        #"zpt_reweight"                          : get_shifts("zpt"),
-        #"top_pt_weight"                         : [],
-    })
-    cfg.x.event_emu_weights = DotDict({
-        "normalization_weight"                  : [],
-        "pu_weight"                             : get_shifts("minbias_xs"),
-        "electron_idiso_weight"                 : get_shifts("e"),
-        "electron_Ele30_WPTight_trigger_weight" : get_shifts("e_trig"),
-        "electron_xtrig_weight"                 : get_shifts("e_xtrig"),
-        "muon_id_weight"                        : get_shifts("mu_id"),
-        "muon_iso_weight"                       : get_shifts("mu_iso"),
-        "muon_IsoMu24_trigger_weight"           : get_shifts("mu_trig"),
-        "muon_xtrig_weight"                     : get_shifts("mu_xtrig"),
-        #"ff_weight"                             : [],
-        #"ff_cls_corr_weight"                    : [],
-        ##"ff_ext_corr_weight"                    : [],
-        #"tauspinner_weight"                     : get_shifts("tauspinner"),
-        #"pdf_weight"                            : [],
-        "zpt_reweight"                          : get_shifts("zpt"),
-        "top_pt_weight"                         : [],
-    })
-    cfg.x.event_etau_weights = DotDict({
-        "normalization_weight"                  : [],
-        "normalized_pu_weight"                  : get_shifts("minbias_xs"),
-        "electron_id_weight"                    : get_shifts("e_id"),
-        "electron_reco_weight"                  : get_shifts("e_reco"),
-        #"electron_Ele30_WPTight_trigger_weight" : get_shifts("e_trig"),
-        #"electron_xtrig_weight"                 : get_shifts("e_xtrig"),
-        "tau_id_weight"                         : get_shifts(*(f"tau_{unc}" for unc in cfg.x.tau_unc_names)),
-        #"tau_trigger_weight"                    : get_shifts("tau_trig"),
-        #"ff_weight"                             : [],
-        ##"ff_cls_corr_weight"                    : [],
-        ###"ff_ext_corr_weight"                    : [],
-        ##"tauspinner_weight"                     : get_shifts("tauspinner"),
-        ##"pdf_weight"                            : [],
-        #"zpt_reweight"                          : get_shifts("zpt"),
-        #"top_pt_weight"                         : [],
-    })
-    cfg.x.event_mutau_weights = DotDict({
-        "normalization_weight"                  : [],
-        "normalized_pu_weight"                  : get_shifts("minbias_xs"),
-        "muon_id_weight"                        : get_shifts("mu_id"),
-        "muon_iso_weight"                       : get_shifts("mu_iso"),
-        #"muon_IsoMu24_trigger_weight"           : get_shifts("mu_trig"),
-        #"muon_xtrig_weight"                     : get_shifts("mu_xtrig"),
-        "tau_id_weight"                         : get_shifts(*(f"tau_{unc}" for unc in cfg.x.tau_unc_names)),
-        #"tau_trigger_weight"                    : get_shifts("tau_trig"),
-        #"ff_weight"                             : [],
-        ##"ff_cls_corr_weight"                    : [],
-        ###"ff_ext_corr_weight"                    : [],
-        ##"tauspinner_weight"                     : get_shifts("tauspinner"),
-        ##"pdf_weight"                            : [],
-        #"zpt_reweight"                          : get_shifts("zpt"),
-        #"top_pt_weight"                         : [],
-    })
-    cfg.x.event_tautau_weights = DotDict({
-        "normalization_weight"                  : [],
-        "normalized_pu_weight"                  : get_shifts("minbias_xs"),
-        "tau_id_weight"                         : get_shifts(*(f"tau_{unc}" for unc in cfg.x.tau_unc_names)),
-        #"tau_trigger_weight"                    : get_shifts("tau_trig"),
-        #"ff_weight"                             : [],
-        ##"ff_cls_corr_weight"                    : [],
-        ###"ff_ext_corr_weight"                    : [],
-        ##"tauspinner_weight"                     : get_shifts("tauspinner"),
-        ##"pdf_weight"                            : [],
-        #"zpt_reweight"                          : get_shifts("zpt"),
-        #"top_pt_weight"                         : [],
-    })
-    """
     #---------------------------------------------------------------------------------------------#
     # No Idea
     # versions per task family, either referring to strings or to callables receving the invoking
@@ -2091,14 +2084,9 @@ def add_config (ana: od.Analysis,
 
                 iphc_base_path = (
                     "/store/user/alebihan/"
-                    "taupola_noskim_prod_63M/"
+                    "taupola_noskim_63M_lxplus_bis/"
                     "Run2_2018"
                 )
-                #iphc_base_path = (
-                #    "/store/user/alebihan/"
-                #    "taupola_noskim/"
-                #    "Run2_2018"
-                #)
 
                 dataset_path = f"{iphc_base_path}/{dataset_key.lstrip('/')}"
 
@@ -2215,6 +2203,7 @@ def add_config (ana: od.Analysis,
             "Electron.*",    
             # keep all columns added during selection and reduction, but skip cutflow features
             ColumnCollection.ALL_FROM_SELECTOR,
+            ColumnCollection.ALL_FROM_REDUCER,
             skip_column("cutflow.*"),
         },
         "cf.MergeSelectionMasks": {
@@ -2279,3 +2268,27 @@ def add_config (ana: od.Analysis,
         "ee"     : False,
         "mumu"   : False,
     })
+
+    cfg.x.QCD_REGION_NAMES = {
+        "mutau": {
+            "os_iso":    "SR",
+            "os_noniso": "AR",
+            "ss_iso":    "QCD_DRnum",
+            "ss_noniso": "QCD_DRden",
+        },
+        "etau": {
+            "os_iso":    "SR",
+            "os_noniso": "AR",
+            "ss_iso":    "QCD_DRnum",
+            "ss_noniso": "QCD_DRden",
+        },
+        "tautau": {},
+        "emu": {
+            "os_iso": "D",
+            "ss_iso": "C",
+            "os_noniso": "A",
+            "ss_noniso": "B",
+        },
+        "ee": {},
+        "mumu": {},
+    }[channel]

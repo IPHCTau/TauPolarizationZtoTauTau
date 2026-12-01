@@ -175,10 +175,10 @@ def mutau_selection(
 
     
     preselection = {
-        #"mutau_is_os"         : (lep1.charge * lep2.charge) < 0,             # will be used in catgorization
+        #"mutau_is_os"         : (lep1.charge * lep2.charge) < 0,              # will be used in catgorization
         "mutau_dr_0p5"        : (1*lep1).delta_r(1*lep2) > 0.5,               # deltaR(lep1, lep2) > 0.5,
-        "mutau_mT_60"         : transverse_mass(lep1, events.PuppiMET) < 60,  # will be used in catgorization
-        "mutau_invmass_40"    : (1*lep1 + 1*lep2).mass > 40,                  # invariant_mass(lep1, lep2) > 40
+        #"mutau_mT_65"         : transverse_mass(lep1, events.PuppiMET) < 65,  # will be used in catgorization
+        #"mutau_invmass_40"    : (1*lep1 + 1*lep2).mass > 40,                  # invariant_mass(lep1, lep2) > 40
     }
 
     good_pair_mask = lep1.rawIdx >= 0

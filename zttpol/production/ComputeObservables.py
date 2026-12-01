@@ -124,7 +124,7 @@ def get_observables_mutau(ztollP4 : dict,
 
         obs_temp['omegabar_2'] = omegabar_2
 
-        massvis = (ztollP4['p4z1'] + ztollP4['p4z2pi']).mass
+        massvis = (ztollP4['p4z1vis'] + ztollP4['p4z2vis']).mass
         obs_temp['massvis'] = massvis
         
     

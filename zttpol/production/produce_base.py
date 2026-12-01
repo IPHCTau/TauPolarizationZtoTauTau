@@ -16,6 +16,7 @@ from columnflow.production.normalization import normalization_weights
 from columnflow.production.normalization import stitched_normalization_weights
 from columnflow.production.util import attach_coffea_behavior
 
+from columnflow.production.cms.gen_particles import gen_top_lookup
 from columnflow.production.cms.top_pt_weight import top_pt_weight
 
 from columnflow.util import maybe_import
@@ -31,6 +32,9 @@ from columnflow.columnar_util import (
 from zttpol.production.helper import assign_helicity
 from zttpol.production.sample_split_helicity import split_dy
 from zttpol.production.build_abcd_masks import build_abcd_masks
+from zttpol.production.weights import (
+    zpt_reweight
+)
 
 from zttpol.util import (
     IF_RUN2,
@@ -158,8 +162,8 @@ def zcand_features(
     uses={
         attach_coffea_behavior,
         normalization_weights,
-        #IF_DATASET_IS_DY(zpt_reweight_v2),
-        #IF_DATASET_IS_TT(top_pt_weight),
+        IF_DATASET_IS_TT(top_pt_weight),
+        IF_DATASET_IS_DY(zpt_reweight),
         #met_recoil_corr,
         zcand_features,
         category_ids,
@@ -176,8 +180,8 @@ def zcand_features(
     produces={
         normalization_weights,
         #IF_DATASET_HAS_LHE_WEIGHTS(pdf_weights),
-        #IF_DATASET_IS_TT(top_pt_weight),
-        #IF_DATASET_IS_DY(zpt_reweight_v2),
+        IF_DATASET_IS_TT(top_pt_weight),
+        IF_DATASET_IS_DY(zpt_reweight),
         #met_recoil_corr,
         zcand_features,
         category_ids,
@@ -218,11 +222,9 @@ def produce_base(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
         #if self.has_dep(normalized_pdf_weight):
         #    events = self[normalized_pdf_weight](events, **kwargs)
 
-        # -- Z-pT reweighting with corrections from Imperial (Danny) and Kansas (Dennis : v2)
-        #if self.has_dep(zpt_reweight):
-        #if self.has_dep(zpt_reweight_v2):
-        #    #events = self[zpt_reweight](events, **kwargs)
-        #    events = self[zpt_reweight_v2](events, **kwargs)
+        # Z-pT reweighting 
+        if self.has_dep(zpt_reweight):
+            events = self[zpt_reweight](events, **kwargs)
 
         #processes = self.dataset_inst.processes.names()
 
@@ -253,8 +255,8 @@ def produce_base(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
             events = self[split_dy](events,**kwargs)
 
         # top pt weight
-        #if self.has_dep(top_pt_weight):
-        #    events = self[top_pt_weight](events, **kwargs)
+        if self.has_dep(top_pt_weight):
+            events = self[top_pt_weight](events, **kwargs)
         #else:
         #    logger.warning(f"No top pt reweihting for <{self.dataset_inst.name}> dataset")
 

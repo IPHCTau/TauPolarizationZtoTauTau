@@ -84,7 +84,7 @@ def muon_selection(
         "muon_mediumID"       : muons.mediumId == 1,
         "muon_dxy_0p045"      : abs(muons.dxy) < 0.045,
         "muon_dz_0p2"         : abs(muons.dz) < 0.2,
-        "muon_iso_0p5"        : muons.pfRelIso04_all < 0.5, # new categorization following DESY setup 
+        "muon_iso_0p5"        : muons.pfRelIso04_all < 0.3, # new categorization following DESY setup 
     }
     single_veto_selections = {
         "muon_pt_10"          : muons.pt > 10,

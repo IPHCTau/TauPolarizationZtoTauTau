@@ -16,6 +16,7 @@ from collections import defaultdict, OrderedDict
 from columnflow.columnar_util import (  # noqa: F401
     IF_DATA,
     IF_MC,
+    IF_DATASET_HAS_TAG,
     EMPTY_FLOAT,
     ArrayFunction,
     deferred_column,
@@ -99,7 +100,7 @@ def IF_DATASET_IS_TT(
 ) -> Any | set[Any]:
     if getattr(func, "dataset_inst", None) is None:
         return self.get()
-    return None if not func.dataset_inst.has_tag("is_tt") else self.get()
+    return None if not func.dataset_inst.has_tag("ttbar") else self.get()
 
 @deferred_column
 def IF_DATASET_IS_DY(
@@ -199,6 +200,9 @@ def IF_RUN3(self, func: ArrayFunction)  -> bool:
 @conditional_column
 def IF_RUN_3_2024(self, func: ArrayFunction) -> bool:
     return func.config_inst.campaign.x.run == 3 and func.config_inst.campaign.x.year == 2024
+
+
+IF_DATASET_HAS_SINGLE_BOSON = IF_DATASET_HAS_TAG("has_single_boson")
 
 #@deferred_column
 #def IF_RUN_3_2024(self, func: ArrayFunction)  -> Any | set[Any]:

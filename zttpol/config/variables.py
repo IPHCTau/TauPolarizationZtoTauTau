@@ -186,7 +186,7 @@ def add_highlevel_features(cfg: od.Config) -> None:
         name="met_pt",
         expression="PuppiMET.pt",
         null_value=EMPTY_FLOAT,
-        binning=(50, 0,100),
+        binning=(30, 0, 150),
         unit="GeV",
         x_title=r"$p_{T}^{\mathrm{miss}}$",
     )
@@ -236,17 +236,19 @@ def add_weight_features(cfg: od.Config) -> None:
     """
     Adds weights
     """
-    weights = ["mc", "pu",
+    weights = ["mc", "pu", "normalized_pu",
+               "murmuf", "normalized_murmuf",
                "muon_id", "muon_iso", "muon_IsoMu24_trigger", "muon_xtrig",
                "electron_idiso", "electron_Ele30_WPTight_trigger", "electron_xtrig",
-               "tau", "tau_trigger"]
+               "tau", "tau_trigger",
+               "trigger"]
 
     for wt in weights:
         cfg.add_variable(
             name=f"{wt}_weight",
             expression=f"{wt}_weight",
             null_value=EMPTY_FLOAT,
-            binning=(60, -3, 3),
+            binning=(100, -10, 10),
             x_title=f"{wt} weight",
             tags={"mc_only"},
         )
@@ -256,6 +258,16 @@ def add_weight_features(cfg: od.Config) -> None:
             null_value=EMPTY_FLOAT,
             binning=list(np.logspace(-3, 3, 100)),
             log_x=True,
+            x_title=f"{wt} weight",
+            tags={"mc_only"},
+        )
+        cfg.add_variable(
+            name=f"{wt}_weight_log_y",
+            expression=f"{wt}_weight",
+            null_value=EMPTY_FLOAT,
+            binning=(60, -3, 3),
+            log_x=False,
+            log_y=True,
             x_title=f"{wt} weight",
             tags={"mc_only"},
         )
@@ -350,16 +362,7 @@ def add_zcand_features(cfg: od.Config) -> None:
         name="zcand_invm",
         expression="zcand_invm",
         null_value=EMPTY_FLOAT,
-        binning=(50, 0.0, 400.0),
-        #binning=(50, 0.0, 200.0),
-        unit="GeV",
-        x_title=r"lepton pair visible mass",
-    )
-    cfg.add_variable(
-        name="zcand_invm_lt_250",
-        expression="zcand_invm",
-        null_value=EMPTY_FLOAT,
-        binning=(50, 0.0, 250.0),
+        binning=(50, 0.0, 200.0),
         unit="GeV",
         x_title=r"lepton pair visible mass",
     )
@@ -403,10 +406,18 @@ def add_zcand_features(cfg: od.Config) -> None:
         x_title=r"$\Delta \phi(\ell \ell)$",
     )
     cfg.add_variable(
+        name="zcand_deta",
+        expression=lambda events: np.abs(events.zcand["eta"][:,0] - events.zcand["eta"][:,1]),
+        aux={"inputs": {"zcand.eta"}},
+        null_value=EMPTY_FLOAT,
+        binning=(25, 0.0, 5.0),
+        x_title=r"$\Delta \eta(\ell \ell)$",
+    )
+    cfg.add_variable(
         name="pt_vis",
         expression="pt_vis",
         null_value=EMPTY_FLOAT,
-        binning=(50, 0.0, 200.0),
+        binning=(50, 0.0, 300.0),
         unit="GeV",
         x_title=r"$p_{T}$ (visible)",
     )
@@ -471,35 +482,35 @@ def add_zcand_features(cfg: od.Config) -> None:
         name="omegavis_1",
         expression="omegavis_1",
         null_value=EMPTY_FLOAT,
-        binning=(32, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"$\omega_{vis}$ [Leading tau]",
     )
     cfg.add_variable(
         name="omegavis_2",
         expression="omegavis_2",
         null_value=EMPTY_FLOAT,
-        binning=(32, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"$\omega_{vis}$",
     )
     cfg.add_variable(
         name="omegabar_1",
         expression="omegabar_1",
         null_value=EMPTY_FLOAT,
-        binning=(32, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"$\bar{\omega}$ [Leading tau]",
     )
     cfg.add_variable(
         name="omegabar_2",
         expression="omegabar_2",
         null_value=EMPTY_FLOAT,
-        binning=(32, -1, 1),
+        binning=(25, -1.0, 1.0),
         x_title=r"$\bar{\omega}$",
     )
     cfg.add_variable(
         name="OMEGABAR",
         expression="OMEGABAR",
         null_value=EMPTY_FLOAT,
-        binning=(32, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"$\bar{\Omega}$",
     )
     cfg.add_variable(
@@ -513,35 +524,35 @@ def add_zcand_features(cfg: od.Config) -> None:
         name="gen_omegabar_1",
         expression="gen_omegabar_1",
         null_value=EMPTY_FLOAT,
-        binning=(30, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"Gen $\bar{\omega}$ [Leading tau]",
     )
     cfg.add_variable(
         name="gen_omegabar_2",
         expression="gen_omegabar_2",
         null_value=EMPTY_FLOAT,
-        binning=(30, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"Gen $\bar{\omega}$",
     )
     cfg.add_variable(
         name="gen_OMEGABAR",
         expression="gen_OMEGABAR",
         null_value=EMPTY_FLOAT,
-        binning=(32, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"Gen $\bar{\Omega}$",
     )
     cfg.add_variable(
         name="gen_omegavis_1",
         expression="gen_omegavis_1",
         null_value=EMPTY_FLOAT,
-        binning=(32, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"Gen $\omega_{vis}$ [Leading tau]",
     )
     cfg.add_variable(
         name="gen_omegavis_2",
         expression="gen_omegavis_2",
         null_value=EMPTY_FLOAT,
-        binning=(32, -1, 1),
+        binning=(25, -1, 1),
         x_title=r"Gen $\omega_{vis}$ [Tau]",
     )
     cfg.add_variable(
@@ -551,7 +562,9 @@ def add_zcand_features(cfg: od.Config) -> None:
         binning=(20, 40, 120),
         x_title=r"Gen $m_{vis}$ (GeV)",
     )
+    
 
+    
     
 
 def add_test_variables(cfg: od.Config) -> None:
@@ -571,7 +584,6 @@ def add_test_variables(cfg: od.Config) -> None:
             unit="GeV",
             x_title=r"tau $M$ (TES)",
         )
-
         cfg.add_variable(
             name="tau_pt_no_tes",
             expression="Tau.pt_no_tes",
@@ -588,7 +600,6 @@ def add_test_variables(cfg: od.Config) -> None:
             unit="GeV",
             x_title=r"tau $M$ (TES)",
         )
-
         cfg.add_variable(
             name="mutau_mass_no_tes",
             expression="mutau_mass_no_tes",
@@ -597,8 +608,7 @@ def add_test_variables(cfg: od.Config) -> None:
             unit="GeV",
             x_title=r"$m_{vis}$(no TES)",
         )
-    
-         #single bin variables for transfer factor calculation
+        #single bin variables for transfer factor calculation
         cfg.add_variable(
             name="muon_eta_1bin",
             expression="Muon.eta",
@@ -629,7 +639,46 @@ def add_test_variables(cfg: od.Config) -> None:
             unit="GeV",
             x_title=r"$m_{vis}$",
         )
-        
+        cfg.add_variable(
+            name="pt_tau_omega_lt_m1p0",
+            expression='zcand.pt[:,1]',
+            selection=(lambda events: ak.fill_none(ak.firsts(events.omegabar_2 < -1.0), False)),
+            null_value=EMPTY_FLOAT,
+            binning=(100, 20.0, 220.0),
+            unit="GeV",
+            x_title=r"tau $p_{T}$",
+            aux={"inputs": ["omegabar_2"]},
+        )
+        cfg.add_variable(
+            name="pt_tau_omega_gt_m1p0",
+            expression='zcand.pt[:,1]',
+            selection=(lambda events: ak.fill_none(ak.firsts(events.omegabar_2 > 1.0), False)),
+            null_value=EMPTY_FLOAT,
+            binning=(100, 20.0, 220.0),
+            unit="GeV",
+            x_title=r"tau $p_{T}$",
+            aux={"inputs": ["omegabar_2"]},
+        )
+        cfg.add_variable(
+            name="dphi_met_tau_omega_lt_m1p0",
+            expression='dphi_met_z2[:,0]',
+            selection=(lambda events: ak.fill_none(ak.firsts(events.omegabar_2 < -1.0), False)),
+            null_value=EMPTY_FLOAT,
+            binning=(32, -3.2, 3.2),
+            unit="GeV",
+            x_title=r"tau $p_{T}$",
+            aux={"inputs": ["omegabar_2"]},
+        )
+        cfg.add_variable(
+            name="dphi_met_tau_omega_gt_m1p0",
+            expression='dphi_met_z2[:,0]',
+            selection=(lambda events: ak.fill_none(ak.firsts(events.omegabar_2 > 1.0), False)),
+            null_value=EMPTY_FLOAT,
+            binning=(32, -3.2, 3.2),
+            unit="GeV",
+            x_title=r"tau $p_{T}$",
+            aux={"inputs": ["omegabar_2"]},
+        )
 
 # ############################ #
 #  main add_variables function #
@@ -643,7 +692,7 @@ def add_variables(cfg: od.Config) -> None:
     add_jet_features(cfg)
     add_highlevel_features(cfg)
     add_zcand_features(cfg)
-    #add_weight_features(cfg)
+    add_weight_features(cfg)
     add_cutflow_features(cfg)
-    #add_test_variables(cfg)
+    add_test_variables(cfg)
     #add_gen_features(cfg)

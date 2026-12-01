@@ -36,7 +36,8 @@ class piHelper:
 
     def getOmegaBar(self):
         efrac = self.LFtauPiLV.energy/self.LFtauLV.energy
-        omegabar = 2.0 * ak.where(efrac < 1.0, efrac, 1.0) - 1.0
+        #omegabar = 2.0 * ak.where(efrac < 1.0, efrac, 1.0) - 1.0
+        omegabar = 2.0 * efrac - 1.0
         return omegabar
 
     def getRefFrame(self):

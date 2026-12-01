@@ -30,7 +30,6 @@ def get_cfg_type_from_cmd(luigi_parser, law_parser):
     return islimited, isfull
 
 
-
 def build_analysis(analysis=None,
                    era=None,
                    postfix=None,
