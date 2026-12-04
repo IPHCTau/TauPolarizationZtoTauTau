@@ -139,7 +139,7 @@ def muon_single_trigger_weights(
         ak.where(events.Muon.pt >= 26.0, events.Muon.pt, 26.0),
     )
 
-    flat_muon_pt = ak.Array(flat_np_view(events.Muon.pt))
+    flat_muon_pt = ak.Array(flat_np_view(events.Muon.pt[:,0:1]))
     
     trigger_sf_events = self[muon_IsoMu24_trigger_weights](
         trigger_sf_events,
@@ -184,8 +184,8 @@ def muon_cross_trigger_weights(
     Calculate the single-muon trigger SF weight.
     """
     ak_mupt = ak.where(events.Muon.pt >= 200.0, 199.9, events.Muon.pt)
-    muon_pt = flat_np_view(ak_mupt)
-    muon_abseta = np.abs(flat_np_view(events.Muon.eta))
+    muon_pt = flat_np_view(ak_mupt[:,0:1])
+    muon_abseta = np.abs(flat_np_view(events.Muon.eta[:,0:1]))
 
     tau_pt = flat_np_view(ak.where(events.Tau.pt <= 39.598, 39.6, events.Tau.pt))
     logger.warning("For trigger SF in 2018, tau leg eff is measured for tau pt starting from 39.598")
@@ -356,16 +356,17 @@ def muon_cross_trigger_weights_setup(
 @producer(
     uses={
         "Muon.pt",
-        "single_triggered", "cross_triggered",
+        "single_triggered",
+        #"cross_triggered",
         muon_single_trigger_weights,
-        muon_cross_trigger_weights,
+        #muon_cross_trigger_weights,
     },
     produces={
         muon_single_trigger_weights,
-        muon_cross_trigger_weights,
+        #muon_cross_trigger_weights,
         "trigger_weight",
         "trigger_weight_mu_{up,down}",
-        "trigger_weight_tau_dm{0,1,10,11}_{up,down}",
+        #"trigger_weight_tau_dm{0,1,10,11}_{up,down}",
     },
 )
 def muon_trigger_weights(
@@ -375,27 +376,48 @@ def muon_trigger_weights(
 ) -> ak.Array:
 
     events = self[muon_single_trigger_weights](events, **kwargs)
-    events = self[muon_cross_trigger_weights](events, **kwargs)
+    use_cross_trigger = self.config_inst.x("use_muon_cross_trigger", True)
 
-    trigger_weight = events.mutau_single_trigger_weight * events.mutau_cross_trigger_weight
+    if use_cross_trigger:
+        events = self[muon_cross_trigger_weights](events, **kwargs)
+
+    trigger_weight = events.mutau_single_trigger_weight
+    if use_cross_trigger:
+        trigger_weight = events.mutau_single_trigger_weight * events.mutau_cross_trigger_weight
+
     events = set_ak_column_f32(events,
                                "trigger_weight",
                                trigger_weight)
     
     for shift in ["up","down"]:
-        trigger_weight_mu_shift = events[f"mutau_cross_trigger_weight_mu_{shift}"] * events[f"mutau_single_trigger_weight_{shift}"]
+        trigger_weight_mu_shift = events[f"mutau_single_trigger_weight_{shift}"]
+        if use_cross_trigger:
+            trigger_weight_mu_shift = trigger_weight_mu_shift * events[f"mutau_cross_trigger_weight_mu_{shift}"]
+
         events = set_ak_column_f32(events,
                                    f"trigger_weight_mu_{shift}",
                                    trigger_weight_mu_shift)
-        for dm in [0,1,10,11]:
-            trigger_weight_tau_shift = events["mutau_single_trigger_weight"] * events[f"mutau_cross_trigger_weight_tau_dm{dm}_{shift}"]
-            events = set_ak_column_f32(events,
-                                       f"trigger_weight_tau_dm{dm}_{shift}",
-                                       trigger_weight_tau_shift)
+        if use_cross_trigger:
+            for dm in [0,1,10,11]:
+                trigger_weight_tau_shift = events["mutau_single_trigger_weight"] * events[f"mutau_cross_trigger_weight_tau_dm{dm}_{shift}"]
+                events = set_ak_column_f32(events,
+                                           f"trigger_weight_tau_dm{dm}_{shift}",
+                                           trigger_weight_tau_shift)
             
 
+
+    #from IPython import embed; embed()
     return events
 
+
+@muon_trigger_weights.init
+def muon_trigger_weights_init(self: Producer) -> None:
+    if self.config_inst.x("use_muon_cross_trigger", True):
+        self.uses |= {"cross_triggered", muon_cross_trigger_weights}
+        self.produces |= {
+            muon_cross_trigger_weights,
+            "trigger_weight_tau_dm{0,1,10,11}_{up,down}",
+        }
 
 
 """
