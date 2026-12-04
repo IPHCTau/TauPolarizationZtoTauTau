@@ -2292,3 +2292,11 @@ def add_config (ana: od.Analysis,
         "ee": {},
         "mumu": {},
     }[channel]
+
+    cfg.x.use_muon_cross_trigger = {
+        'ee': False,
+        'mumu': False,
+        'etau': False,
+        'mutau': True,
+        'tautau': False,
+    }[channel]

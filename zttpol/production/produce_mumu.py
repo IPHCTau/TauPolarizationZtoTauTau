@@ -61,7 +61,7 @@ logger = law.logger.get_logger(__name__)
     uses={
         produce_base,
         # -- muon -- #
-        "Muon.pt",
+        "Muon.{pt,eta,phi,mass}",
         muon_id_weights,
         muon_iso_weights,
         muon_trigger_weights,
@@ -89,5 +89,5 @@ def produce_mumu(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
                                             **kwargs)
 
     #events = self[ff_weight](events, **kwargs)        
-    
+
     return events
