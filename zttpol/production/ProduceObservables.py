@@ -9,7 +9,7 @@ from typing import Optional
 from columnflow.production import Producer, producer
 from columnflow.util import maybe_import
 
-from zttpol.production.PhiCP_Estimator import GetPhiCP
+#from zttpol.production.PhiCP_Estimator import GetPhiCP
 #from httcp.production.angular_features import ProduceDetCosPsi, ProduceGenCosPsi
 from columnflow.columnar_util import EMPTY_FLOAT, Route, set_ak_column, optional_column as optional
 
@@ -109,7 +109,6 @@ def ProduceObservables(
     p4z2      = p4zcandinfo["p4z2"]
 
 
-    dummyPhiCP = ak.from_regular(ak.values_astype(events.event[:,None][:,:0], np.float32))
     dummy = ak.from_regular(ak.values_astype(events.event[:,None][:,:0], np.float32))
 
 
@@ -245,6 +244,7 @@ def ProduceObservables(
     produces={
         *getlistofobservables(),
     },
+    max_chunk_size=5_000,
 )
 def ProduceRecoObservables(
         self: Producer,
