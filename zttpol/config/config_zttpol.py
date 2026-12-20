@@ -407,7 +407,8 @@ def add_config (ana: od.Analysis,
     logger.info(f"Producer : {cfg.x.default_producer}")
     cfg.x.default_hist_producer   = "main"
     cfg.x.default_ml_model        = None
-    cfg.x.default_inference_model = "main"
+    cfg.x.default_inference_model = f"infer_{channel}"
+    logger.info(f"Inference : {cfg.x.default_inference_model}")
     cfg.x.default_categories      = "main"
     cfg.x.default_variables       = ("event","channel_id")
     #cfg.x.default_weight_producer = "main" # "normalization_only"
